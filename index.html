@@ -66,6 +66,21 @@ svg.trend{width:100%;height:150px}
 .ovl img{width:100%;display:block}
 .ovl .x{position:fixed;top:10px;right:10px;z-index:21;background:#fff;color:#111;border:none;border-radius:20px;padding:6px 14px;font-size:16px;font-weight:700}
 .badge{display:inline-block;background:#E1F5EE;color:#085041;border-radius:6px;padding:0 6px;font-size:13px;margin-left:4px}
+.bsub{font-size:14px;font-weight:500;margin-top:2px;opacity:.95}
+.btn.big{display:block;text-align:center;padding:10px;font-size:17px;margin-bottom:8px;border-radius:12px}
+.btn.big .bsm{display:block;font-size:12px;font-weight:400;opacity:.9}
+.seg{display:inline-flex;border:2px solid #0F6E56;border-radius:8px;overflow:hidden}
+.seg button{background:#fff;color:#0F6E56;border:none;padding:3px 8px;font-size:13px;font-weight:600}
+.seg button+button{border-left:1px solid #0F6E56}
+.seg button.on{background:#0F6E56;color:#fff}
+.exl{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.exn{flex:1;min-width:0}
+.exn .exname{font-size:16px}
+.plan{font-size:13px;color:#555}
+.up{display:inline-block;background:#FFF4DC;color:#8A5300;border-radius:6px;padding:0 5px;font-size:12px;font-weight:700;margin-left:4px}
+.exinfo{font-size:13px;color:#444;margin-top:4px}
+.ex .done{padding:0 5px;font-size:12px}
+.ex{padding:6px 0}
 </style>
 </head>
 <body>
@@ -84,7 +99,7 @@ svg.trend{width:100%;height:150px}
 </nav>
 <script>
 'use strict';
-const APP_VERSION = '1.5.0';
+const APP_VERSION = '1.6.0';
 const KEY_CLD_NAME = 'cloudinary_name';
 const KEY_CLD_PRESET = 'cloudinary_preset';
 const KB_CARDIO = ['飛輪', '跑步機', '橢圓機', '走路'];
@@ -250,7 +265,7 @@ function proteinTotal() {
 }
 
 /* ---------- 介面狀態 ---------- */
-const UI = { tab: 'today', loc: localStorage.getItem(KEY_LOC) || 'room', showExtra: false, open: {}, cardio: null, cardioMin: null, cardioHr: '', kbSel: null, kbMsg: '', pick: null, delOpen: null, scan: null, scanMsg: '', showRaw: false, undo: null, tmp: {}, calY: null, calM: null, selDay: null, selEx: 'press', editSec: null, syncMsg: '' };
+const UI = { info: {}, manual: false, tab: 'today', loc: localStorage.getItem(KEY_LOC) || 'room', showExtra: false, open: {}, cardio: null, cardioMin: null, cardioHr: '', kbSel: null, kbMsg: '', pick: null, delOpen: null, scan: null, scanMsg: '', showRaw: false, undo: null, tmp: {}, calY: null, calM: null, selDay: null, selEx: 'press', editSec: null, syncMsg: '' };
 { const t = new Date(); UI.calY = t.getFullYear(); UI.calM = t.getMonth(); UI.selDay = today(); }
 
 function tmpFor(ex) {
@@ -274,35 +289,36 @@ function render() {
 
 function vToday() {
   const t = today(), lit = isLit(t), ds = daysSinceLit(), st = streak();
-  let banner;
-  if (lit) banner = '<div class="banner b-ok">今天已經亮了 ✓　連續 ' + st + ' 天</div>';
-  else if (ds == null || ds >= 2) banner = '<div class="banner b-warn">' + (ds == null ? '還沒有運動紀錄' : '已經 ' + ds + ' 天沒運動了') + '<div class="small" style="color:#7A1414">今天動 10 分鐘就好</div></div>';
-  else banner = '<div class="banner b-todo">今天還沒亮，10 分鐘就算數' + (st ? '<div class="small">目前連續 ' + st + ' 天</div>' : '') + '</div>';
+  const todays = entriesOn(t);
+  const tc = todays.filter(e => e.type === 'cardio'), ts = todays.filter(e => e.type === 'str');
+  const sum = tc.map(e => esc(cardioText(e))).concat(ts.length ? ['重訓 ' + ts.length + ' 個動作'] : []);
+  let cls, title, sub;
+  if (lit) { cls = 'b-ok'; title = '今天已經亮了 ✓　連續 ' + st + ' 天'; }
+  else if (ds == null || ds >= 2) { cls = 'b-warn'; title = ds == null ? '還沒有運動紀錄' : '已經 ' + ds + ' 天沒運動了'; sub = '今天動 10 分鐘就好'; }
+  else { cls = 'b-todo'; title = '今天還沒亮，10 分鐘就算數'; sub = st ? '目前連續 ' + st + ' 天' : ''; }
+  const banner = '<div class="banner ' + cls + '">' + title +
+    (sum.length ? '<div class="bsub">今天：' + sum.join('、') + '</div>' : (sub ? '<div class="bsub">' + sub + '</div>' : '')) + '</div>';
 
-  const locs = '<div class="card"><div class="row">' + Object.keys(LOCS).map(k => '<button class="chip' + (UI.loc === k ? ' on' : '') + '" data-act="loc" data-v="' + k + '">📍' + LOCS[k] + '</button>').join('') + '</div></div>';
+  const undo = UI.undo ? '<div class="card" style="border:2px solid #0F6E56"><div class="row" style="justify-content:space-between"><div class="small">已記錄 ✓ ' + esc(UI.undo.text) + '</div><button class="btn sm warn" data-act="undo">復原</button></div></div>' : '';
+
+  const scan = '<label class="btn pri big">📷 讀取 Samsung Health 截圖<span class="bsm">可選 1～' + MAX_SHOTS + ' 張，多天會自動分開</span><input type="file" accept="image/*" multiple data-in="scanFile" style="display:none"></label>' + scanPanel();
 
   const items = CARDIO[UI.loc];
   if (!items.includes(UI.cardio)) UI.cardio = items[0];
-  const todayCardio = entriesOn(t).filter(e => e.type === 'cardio');
-  const cardio = '<div class="card"><h2>有氧／舉重</h2><div class="row">' + items.map(i => '<button class="chip' + (UI.cardio === i ? ' on' : '') + '" data-act="cardioItem" data-v="' + esc(i) + '">' + esc(i) + '</button>').join('') + '</div>' +
-    '<div class="row" style="margin-top:10px"><label class="f">分鐘<input type="number" inputmode="numeric" data-in="cardioMin" value="' + esc(UI.cardioMin == null ? defMin(UI.cardio) : UI.cardioMin) + '"></label>' +
-    '<label class="f">平均心跳（選填）<input type="number" inputmode="numeric" data-in="cardioHr" value="' + esc(UI.cardioHr) + '"></label>' +
-    '<button class="btn pri" data-act="saveCardio" style="align-self:flex-end">記錄</button></div>' +
-    '<div style="margin-top:10px"><label class="btn">📷 從 Samsung Health 截圖讀取（可選 1～' + MAX_SHOTS + ' 張）<input type="file" accept="image/*" multiple data-in="scanFile" style="display:none"></label></div>' + scanPanel() +
-    (todayCardio.length ? '<div class="status">今天：' + todayCardio.map(e => esc(cardioText(e))).join('、') + '</div>' : '') + '</div>';
+  const manual = '<div class="card"><div class="row" style="justify-content:space-between" data-act="toggleManual"><b>＋ 手動記錄有氧／舉重</b><span class="small">' + (UI.manual ? '收起 ▲' : '展開 ▼') + '</span></div>' +
+    (UI.manual ? '<div class="row" style="margin-top:8px">' + items.map(i => '<button class="chip' + (UI.cardio === i ? ' on' : '') + '" data-act="cardioItem" data-v="' + esc(i) + '">' + esc(i) + '</button>').join('') + '</div>' +
+      '<div class="row" style="margin-top:8px"><label class="f">分鐘<input type="number" inputmode="numeric" data-in="cardioMin" value="' + esc(UI.cardioMin == null ? defMin(UI.cardio) : UI.cardioMin) + '"></label>' +
+      '<label class="f">平均心跳<input type="number" inputmode="numeric" data-in="cardioHr" value="' + esc(UI.cardioHr) + '" placeholder="選填"></label>' +
+      '<button class="btn pri" data-act="saveCardio" style="align-self:flex-end">記錄</button></div>' : '') + '</div>';
 
-  let str = '';
+  const locSw = '<div class="seg">' + Object.keys(LOCS).map(k => '<button class="' + (UI.loc === k ? 'on' : '') + '" data-act="loc" data-v="' + k + '">' + LOCS[k] + '</button>').join('') + '</div>';
   const defs = DEF[UI.loc], extras = EXTRA[UI.loc];
-  if (defs.length || extras.length) {
-    str = '<div class="card"><h2>重訓' + (UI.loc === 'room' ? '｜預設循環' : '') + '</h2>' +
-      (UI.loc === 'room' ? '<div class="muted">狀態好做 2 循環，狀態差做 1 循環；做 1 循環也算有亮。</div>' : '') +
+  const str = '<div class="card"><div class="row" style="justify-content:space-between;margin-bottom:2px"><h2 style="margin:0">重訓</h2>' + locSw + '</div>' +
+    (defs.length || extras.length ?
       defs.map(exRow).join('') +
-      (extras.length ? '<div style="margin-top:8px"><button class="btn sm" data-act="toggleExtra">' + (UI.showExtra ? '收起加做動作 ▲' : '加做動作 ▼') + '</button></div>' + (UI.showExtra ? extras.map(exRow).join('') : '') : '') + '</div>';
-  } else {
-    str = '<div class="card"><h2>重訓</h2><div class="muted">這個地點沒有重訓器材。</div></div>';
-  }
-  const undo = UI.undo ? '<div class="card" style="border:2px solid #0F6E56"><div class="row" style="justify-content:space-between"><div>已記錄 ✓ ' + esc(UI.undo.text) + '</div><button class="btn sm warn" data-act="undo">復原</button></div></div>' : '';
-  return banner + undo + pickCard() + locs + cardio + str;
+      (extras.length ? '<div style="margin-top:6px"><button class="btn sm" data-act="toggleExtra">' + (UI.showExtra ? '收起加做動作 ▲' : '加做動作 ▼') + '</button></div>' + (UI.showExtra ? extras.map(exRow).join('') : '') : '')
+      : '<div class="muted">這個地點沒有重訓器材。</div>') + '</div>';
+  return banner + undo + pickCard() + scan + str + manual;
 }
 
 function exRow(ex) {
@@ -310,27 +326,30 @@ function exRow(ex) {
   const last = lastBefore(ex, t), mx = maxRec(ex);
   const done = entriesOn(t).filter(e => e.type === 'str' && e.ex === ex);
   const hint = upgradeHint(ex);
+  const plan = fmtStr({ ex, w: d.kind === 'bw' ? null : tp.w, wl: d.kind === 'pin' ? '格' : (tp.w == null ? '' : 'kg'), reps: tp.reps, sets: tp.sets });
+
+  const info = UI.info[ex] || UI.open[ex];
+  let h = '<div class="ex"><div class="exl">' +
+    '<div class="exn" data-act="infoEx" data-ex="' + ex + '"><span class="exname">' + esc(d.name) + '</span>' + (hint ? '<span class="up">↑</span>' : '') +
+    (done.length ? '<span class="done">✓</span>' : '') + '<div class="plan">' + (done.length ? '今天已做：' + done.map(e => esc(fmtStr(e))).join('、') : esc(plan)) + '</div></div>' +
+    (UI.open[ex] ? '' : '<button class="btn pri sm" data-act="saveStr" data-ex="' + ex + '">完成</button>') + '</div>';
+  if (info) {
+    h += '<div class="exinfo">上次：' + (last ? esc(fmtStr(last)) + '（' + last.date.slice(5).replace('-', '/') + (last.hist ? '，歷史' : '') + '）' : '無') +
+      (mx ? '　最高：' + mx.w + ' kg' : '') + '</div>' + (hint ? '<div class="hint">' + hint + '</div>' : '');
+    if (!UI.open[ex]) h += '<div class="row" style="margin-top:4px"><button class="btn sm" data-act="openEx" data-ex="' + ex + '">調整</button><button class="btn sm" data-act="kbOpen" data-v="' + ex + '">ⓘ 教學</button></div>';
+  }
+  if (!UI.open[ex]) return h + '</div>';
   let wCtl = '';
   if (d.kind === 'db') {
     wCtl = '<div class="row" style="margin-top:6px"><span class="lbl">重量</span>' + DB_W.map(w => '<button class="chip' + (tp.w === w ? ' on' : '') + '" data-act="tmp" data-ex="' + ex + '" data-f="w" data-v="' + w + '">' + w + '</button>').join('') +
-      '<input type="number" inputmode="decimal" step="0.5" data-tmp="' + ex + ':w" value="' + (tp.w != null && !DB_W.includes(tp.w) ? tp.w : '') + '" placeholder="自訂" style="width:80px"> kg</div>';
+      '<input type="number" inputmode="decimal" step="0.5" data-tmp="' + ex + ':w" value="' + (tp.w != null && !DB_W.includes(tp.w) ? tp.w : '') + '" placeholder="自訂" style="width:70px"> kg</div>';
   } else if (d.kind === 'pin') {
     wCtl = '<div class="row" style="margin-top:6px"><span class="lbl">插銷</span>第 <input type="number" inputmode="numeric" data-tmp="' + ex + ':w" value="' + (tp.w != null ? tp.w : '') + '"> 格</div>';
   } else if (d.kind === 'grip') {
     wCtl = '<div class="row" style="margin-top:6px"><span class="lbl">阻力</span><input type="number" inputmode="decimal" data-tmp="' + ex + ':w" value="' + (tp.w != null ? tp.w : '') + '" placeholder="選填"> kg</div>';
   }
   const repsLab = d.repsLabel === '左右各' ? '左右各' : (d.repsLabel === '來回' ? '來回' : '次數');
-  const plan = fmtStr({ ex, w: d.kind === 'bw' ? null : tp.w, wl: d.kind === 'pin' ? '格' : (tp.w == null ? '' : 'kg'), reps: tp.reps, sets: tp.sets });
-  const head = '<div class="ex"><div><span class="exname">' + esc(d.name) + '</span> <button class="btn sm" data-act="kbOpen" data-v="' + ex + '">ⓘ 教學</button>' +
-    done.map(e => '<span class="done">✓ ' + esc(fmtStr(e)) + '</span>').join('') + '</div>' +
-    '<div class="muted">上次：' + (last ? esc(fmtStr(last)) + '（' + last.date.slice(5).replace('-', '/') + (last.hist ? '，歷史' : '') + '）' : '無') +
-    (mx ? '　歷史最高：' + mx.w + ' kg' : '') + '</div>' +
-    (hint ? '<div class="hint">' + hint + '</div>' : '');
-  if (!UI.open[ex]) {
-    return head + '<div class="row" style="margin-top:8px"><button class="btn pri" data-act="saveStr" data-ex="' + ex + '">完成：' + esc(plan) + '</button><button class="btn" data-act="openEx" data-ex="' + ex + '">調整</button></div></div>';
-  }
-  return head +
-    wCtl +
+  return h + wCtl +
     '<div class="row" style="margin-top:6px"><span class="lbl">' + repsLab + '</span><input type="number" inputmode="numeric" data-tmp="' + ex + ':reps" value="' + (tp.reps != null ? tp.reps : '') + '">' +
     '<span class="lbl" style="margin-left:6px">組數</span>' + [1, 2, 3].map(n => '<button class="chip' + (tp.sets === n ? ' on' : '') + '" data-act="tmp" data-ex="' + ex + '" data-f="sets" data-v="' + n + '">' + n + '</button>').join('') + '</div>' +
     '<div class="row" style="margin-top:6px"><span class="lbl">感覺</span>' + Object.keys(FEEL).map(k => '<button class="chip' + (tp.feel === k ? ' on' : '') + '" data-act="tmp" data-ex="' + ex + '" data-f="feel" data-v="' + k + '">' + FEEL[k] + '</button>').join('') + '</div>' +
@@ -748,6 +767,8 @@ document.addEventListener('click', ev => {
     }
     case 'toggleExtra': UI.showExtra = !UI.showExtra; break;
     case 'openEx': UI.open[b.dataset.ex] = !UI.open[b.dataset.ex]; break;
+    case 'infoEx': { const k = b.dataset.ex; if (UI.open[k]) { UI.open[k] = false; UI.info[k] = false; } else UI.info[k] = !UI.info[k]; break; }
+    case 'toggleManual': UI.manual = !UI.manual; break;
     case 'tmp': {
       const tp = tmpFor(b.dataset.ex), f = b.dataset.f;
       let val = (f === 'w' || f === 'sets') ? Number(v) : v;
