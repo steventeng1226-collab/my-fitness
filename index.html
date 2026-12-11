@@ -84,7 +84,7 @@ svg.trend{width:100%;height:150px}
 </nav>
 <script>
 'use strict';
-const APP_VERSION = '1.4.1';
+const APP_VERSION = '1.5.0';
 const KEY_CLD_NAME = 'cloudinary_name';
 const KEY_CLD_PRESET = 'cloudinary_preset';
 const KB_CARDIO = ['飛輪', '跑步機', '橢圓機', '走路'];
@@ -543,17 +543,27 @@ function durSec(s) {
   return p.length === 3 ? p[0] * 3600 + p[1] * 60 + p[2] : p.length === 2 ? p[0] * 60 + p[1] : p[0] * 60;
 }
 function scanPanel() {
-  if (UI.scanMsg && !UI.scan) return '<div class="status">' + esc(UI.scanMsg) + '</div>' + (UI.scanRaw ? '<pre style="white-space:pre-wrap;word-break:break-all;font-size:13px;background:#F2F4F3;padding:8px;border-radius:8px">原始回覆：' + esc(UI.scanRaw) + '</pre>' : '');
-  if (!UI.scan) return '';
-  const s = UI.scan, f = (k, lab, type) => '<label class="f">' + lab + '<input ' + (type ? 'type="' + type + '" ' : '') + 'data-scan="' + k + '" value="' + esc(s[k] == null ? '' : s[k]) + '"></label>';
-  return '<div class="card" style="margin-top:10px;border:2px solid #0F6E56"><h2>讀到的內容，請確認</h2>' +
-    (s.raw ? '<div class="muted">截圖上的運動：' + esc(s.raw) + '</div>' : '') +
-    '<div class="row" style="margin-top:6px">' + f('item', '項目') + f('date', '日期', 'date') + f('start', '開始時間') + '</div>' +
-    '<div class="row" style="margin-top:6px">' + f('min', '分鐘', 'number') + f('hr', '平均心跳', 'number') + f('maxHr', '最高心跳', 'number') + f('kcal', '大卡', 'number') + '</div>' +
-    (s.missing && s.missing.length ? '<div class="hint">截圖上找不到：' + esc(s.missing.join('、')) + '（可以手動補，或多選一張有這些數字的截圖重讀）</div>' : '') +
-    (s.dup ? '<div class="hint">這筆已經記過了（同一天、同一開始時間），不會重複寫入。</div>' : '') +
-    '<div class="row" style="margin-top:8px"><button class="btn pri" data-act="scanSave">寫入紀錄</button><button class="btn" data-act="scanCancel">取消</button><button class="btn sm" data-act="toggleRaw">' + (UI.showRaw ? '隱藏原始回覆' : '顯示原始回覆') + '</button></div>' +
-    (UI.showRaw ? '<pre style="white-space:pre-wrap;word-break:break-all;font-size:13px;background:#F2F4F3;padding:8px;border-radius:8px">' + esc(s.rawText || '') + '</pre>' : '') + '</div>';
+  const rawPre = t => '<pre style="white-space:pre-wrap;word-break:break-all;font-size:13px;background:#F2F4F3;padding:8px;border-radius:8px">' + esc(t) + '</pre>';
+  let h = '';
+  if (UI.scanMsg) h += '<div class="status">' + esc(UI.scanMsg) + '</div>';
+  if (!UI.scan || !UI.scan.length) return h + (UI.scanRaw ? rawPre('原始回覆：' + UI.scanRaw) : '');
+  const n = UI.scan.length;
+  h += UI.scan.map((s, i) => {
+    const f = (k, lab, type, bad) => '<label class="f"' + (bad ? ' style="color:#B3261E"' : '') + '>' + lab + '<input ' + (type ? 'type="' + type + '" ' : '') + 'data-scan="' + i + ':' + k + '" value="' + esc(s[k] == null ? '' : s[k]) + '"' + (bad ? ' style="border:2px solid #B3261E;background:#FDECEA"' : '') + '></label>';
+    const noDate = !s.date;
+    return '<div class="card" style="margin-top:10px;border:2px solid #0F6E56"><h2>' + (n > 1 ? '第 ' + (i + 1) + '／' + n + ' 筆：' : '') + '讀到的內容，請確認</h2>' +
+      (s.raw ? '<div class="muted">截圖上的運動：' + esc(s.raw) + '</div>' : '') +
+      '<div class="row" style="margin-top:6px">' + f('item', '項目') + f('date', '日期', 'date', noDate) + f('start', '開始時間') + '</div>' +
+      (noDate ? '<div class="hint" style="background:#FDECEA;color:#B3261E">截圖上讀不到日期，請先填日期再寫入</div>' : '') +
+      '<div class="row" style="margin-top:6px">' + f('min', '分鐘', 'number') + f('hr', '平均心跳', 'number') + f('maxHr', '最高心跳', 'number') + f('kcal', '大卡', 'number') + '</div>' +
+      (s.missing && s.missing.length ? '<div class="hint">截圖上找不到：' + esc(s.missing.join('、')) + '（可以手動補）</div>' : '') +
+      (s.dup ? '<div class="hint">這筆已經記過了（同一天、同一開始時間），不會重複寫入。</div>' : '') +
+      '<div class="row" style="margin-top:8px"><button class="btn pri" data-act="scanSave" data-v="' + i + '">寫入這筆</button><button class="btn" data-act="scanCancel" data-v="' + i + '">不要這筆</button></div></div>';
+  }).join('');
+  h += '<div class="row" style="margin-top:8px">' + (n > 1 ? '<button class="btn pri" data-act="scanSaveAll">全部寫入（' + n + ' 筆）</button><button class="btn" data-act="scanCancel" data-v="all">全部取消</button>' : '') +
+    '<button class="btn sm" data-act="toggleRaw">' + (UI.showRaw ? '隱藏原始回覆' : '顯示原始回覆') + '</button></div>' +
+    (UI.showRaw ? rawPre(UI.scanRawText || '') : '');
+  return h;
 }
 function toJpegB64(file) {
   return new Promise((res, rej) => {
@@ -575,12 +585,12 @@ async function scanImage(fileList) {
   const key = localStorage.getItem(KEY_GKEY);
   if (!key) { alert('請先到 ⚙ 設定填 Gemini API Key'); return; }
   const model = localStorage.getItem(KEY_GMODEL) || DEF_MODEL;
-  UI.scan = null; UI.scanRaw = ''; UI.showRaw = false; UI.scanMsg = '讀取中（' + files.length + ' 張）…'; render();
+  UI.scan = null; UI.scanRaw = ''; UI.scanRawText = ''; UI.showRaw = false; UI.pick = null; UI.scanMsg = '讀取中（' + files.length + ' 張）…'; render();
   let txt = '';
   try {
     const imgs = [];
     for (const f of files) imgs.push(await toJpegB64(f));
-    const prompt = '以下 ' + files.length + ' 張是 Samsung Health 同一次運動紀錄的截圖（可能是同一頁捲動後的不同段落）。請把所有截圖的資訊合併成一筆，只回傳一個 JSON 物件（不要陣列），欄位：exercise（運動名稱原文，如「室內單車」「舉重」）、date（YYYY-MM-DD）、start（開始時間 HH:MM）、duration（總計持續時間原文，如 15:18 或 1:02:30）、avg_hr（平均心跳率數字）、max_hr（最高心跳率數字）、kcal（健身熱量數字）。所有截圖都讀不到的欄位填 null，不要猜。';
+    const prompt = '以下 ' + files.length + ' 張是 Samsung Health 運動紀錄的截圖，可能包含一次或多次不同的運動（不同日期或不同開始時間）。請依「日期＋開始時間」分組：同一次運動的截圖（例如同一頁捲動後的不同段落、詳情頁和圖表頁）合併成一筆，不同次的運動分開成不同筆。只回傳 JSON 陣列，每筆一個物件，欄位：exercise（運動名稱原文，如「室內單車」「舉重」）、date（YYYY-MM-DD，依截圖上顯示的日期；截圖若只有月日沒有年份，年份用 ' + today().slice(0, 4) + '）、start（開始時間 HH:MM）、duration（總計持續時間原文，如 15:18 或 1:02:30）、avg_hr（平均心跳率數字）、max_hr（最高心跳率數字）、kcal（健身熱量數字）。讀不到的欄位填 null，不要猜，日期讀不到也填 null。';
     const parts = [{ text: prompt }].concat(imgs.map(b => ({ inline_data: { mime_type: 'image/jpeg', data: b } })));
     let d = null, lastErr = null;
     for (let attempt = 1; attempt <= 3; attempt++) {
@@ -596,20 +606,29 @@ async function scanImage(fileList) {
         txt = ((cand.content || {}).parts || []).filter(p => !p.thought).map(p => p.text || '').join('').trim();
         if (!txt) throw new Error('Gemini 沒有回傳內容' + (cand.finishReason ? '（' + cand.finishReason + '）' : ''));
         let o = JSON.parse(txt.replace(/^```(json)?/i, '').replace(/```$/, '').trim());
-        if (Array.isArray(o)) o = o.reduce((a, x) => { Object.keys(x || {}).forEach(k => { if (a[k] == null && x[k] != null) a[k] = x[k]; }); return a; }, {});
-        if (o.exercise == null && o.duration == null && o.avg_hr == null) throw new Error('沒有讀到運動項目、時間和心跳');
+        if (o && !Array.isArray(o) && Array.isArray(o.workouts)) o = o.workouts;
+        if (!Array.isArray(o)) o = [o];
+        o = o.filter(x => x && (x.exercise != null || x.duration != null || x.avg_hr != null));
+        if (!o.length) throw new Error('沒有讀到運動項目、時間和心跳');
         d = o; break;
       } catch (err) { lastErr = err; }
     }
     if (!d) throw lastErr || new Error('讀取失敗');
-    const sec = durSec(d.duration);
-    const date = /^\d{4}-\d{2}-\d{2}$/.test(d.date || '') ? d.date : today();
-    const start = d.start || '';
     const names = { exercise: '運動項目', date: '日期', start: '開始時間', duration: '持續時間', avg_hr: '平均心跳', max_hr: '最高心跳', kcal: '大卡' };
-    const missing = Object.keys(names).filter(k => d[k] == null || d[k] === '').map(k => names[k]);
-    UI.scan = { raw: d.exercise || '', item: mapItem(d.exercise), date, start, sec, min: sec != null ? Math.round(sec / 60) : '', hr: d.avg_hr == null ? '' : d.avg_hr, maxHr: d.max_hr == null ? '' : d.max_hr, kcal: d.kcal == null ? '' : d.kcal,
-      missing, rawText: txt, dup: !!start && DB.workouts.some(w => w.type === 'cardio' && w.date === date && w.start === start) };
-    UI.scanMsg = '';
+    const seen = {}, list = [];
+    d.forEach(x => {
+      const sec = durSec(x.duration);
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(x.date || '') ? x.date : '';
+      const start = /^\d{1,2}:\d{2}/.test(x.start || '') ? String(x.start).slice(0, 5).padStart(5, '0') : '';
+      const k = date + '|' + start;
+      if (date && start && seen[k]) return; seen[k] = 1;
+      const missing = Object.keys(names).filter(q => x[q] == null || x[q] === '').map(q => names[q]);
+      list.push({ raw: x.exercise || '', item: mapItem(x.exercise), date, start, sec, min: sec != null ? Math.round(sec / 60) : '', hr: x.avg_hr == null ? '' : x.avg_hr, maxHr: x.max_hr == null ? '' : x.max_hr, kcal: x.kcal == null ? '' : x.kcal,
+        missing, dup: !!date && !!start && DB.workouts.some(w => w.type === 'cardio' && w.date === date && w.start === start) });
+    });
+    list.sort((p, q) => (p.date || '9') .localeCompare(q.date || '9') || p.start.localeCompare(q.start));
+    UI.scan = list; UI.scanRawText = txt;
+    UI.scanMsg = list.length > 1 ? '讀到 ' + list.length + ' 次運動，已分開列出，請逐筆確認日期' : '';
   } catch (e) { UI.scan = null; UI.scanMsg = '讀取失敗：' + e.message; UI.scanRaw = txt; }
   render();
 }
@@ -651,15 +670,41 @@ function pickSave() {
   if (!ids.length) { alert('還沒有勾選動作'); return; }
   UI.pick = null; UI.undo = { ids, text: '記了 ' + ids.length + ' 個動作：' + names.join('、') }; save();
 }
-function scanSave() {
-  const s = UI.scan; if (!s) return;
-  const m = num(s.min); if (!m || m <= 0) { alert('請確認分鐘數'); return; }
+function scanCheck(s) {
+  if (!s.date || !/^\d{4}-\d{2}-\d{2}$/.test(s.date)) return '請先填日期';
+  const m = num(s.min); if (!m || m <= 0) return '請確認分鐘數';
+  return '';
+}
+function scanEntry(s) {
   const loc = s.item === '橢圓機' ? 'company' : 'room';
-  if (s.dup || (s.start && DB.workouts.some(w => w.type === 'cardio' && w.date === (s.date || today()) && w.start === s.start))) { UI.scan = null; UI.showRaw = false; UI.scanMsg = '這筆已經記過（' + (s.date || today()) + ' ' + s.start + ' 開始），沒有重複記錄'; render(); return; }
-  const e = { id: uid(), date: s.date || today(), type: 'cardio', item: s.item || '其他', min: m, sec: num(s.sec), start: s.start || '', hr: num(s.hr), maxHr: num(s.maxHr), kcal: num(s.kcal), loc, hist: false, note: '' };
-  UI.scan = null; UI.showRaw = false; UI.scanMsg = '';
+  return { id: uid(), ts: Date.now(), date: s.date, type: 'cardio', item: s.item || '其他', min: num(s.min), sec: num(s.sec), start: s.start || '', hr: num(s.hr), maxHr: num(s.maxHr), kcal: num(s.kcal), loc, hist: false, note: '' };
+}
+function isDupScan(s) { return !!s.start && DB.workouts.some(w => w.type === 'cardio' && w.date === s.date && w.start === s.start); }
+function scanSave(i) {
+  const list = UI.scan || [], s = list[i]; if (!s) return;
+  const err = scanCheck(s); if (err) { alert(err); return; }
+  list.splice(i, 1); UI.showRaw = false;
+  if (isDupScan(s)) { UI.scanMsg = '這筆已經記過（' + s.date + ' ' + s.start + ' 開始），沒有重複記錄'; if (!list.length) UI.scan = null; render(); return; }
+  const e = scanEntry(s); UI.scanMsg = '';
+  if (!list.length) UI.scan = null;
   addEntry(e, (e.date !== today() ? e.date + ' ' : '') + cardioText(e));
   if (e.item === '舉重') { openPick(e.date, e.id); render(); }
+}
+function scanSaveAll() {
+  const list = UI.scan || [];
+  const bad = list.findIndex(s => scanCheck(s));
+  if (bad >= 0) { alert('第 ' + (bad + 1) + ' 筆：' + scanCheck(list[bad])); return; }
+  const ids = [], texts = []; let skip = 0, lift = null;
+  list.forEach(s => {
+    if (isDupScan(s)) { skip++; return; }
+    const e = scanEntry(s); DB.workouts.push(e); ids.push(e.id); texts.push(e.date.slice(5).replace('-', '/') + ' ' + cardioText(e));
+    if (e.item === '舉重' && !lift) lift = e;
+  });
+  UI.scan = null; UI.showRaw = false;
+  UI.scanMsg = skip ? skip + ' 筆已經記過，沒有重複記錄' : '';
+  if (ids.length) { UI.undo = { ids, text: '記了 ' + ids.length + ' 筆：' + texts.join('；') }; save(); }
+  if (lift) openPick(lift.date, lift.id);
+  render();
 }
 
 /* ---------- 事件 ---------- */
@@ -691,8 +736,9 @@ document.addEventListener('click', ev => {
     case 'saveCld': localStorage.setItem(KEY_CLD_NAME, document.querySelector('[data-in="cldName"]').value.trim()); localStorage.setItem(KEY_CLD_PRESET, document.querySelector('[data-in="cldPreset"]').value.trim()); UI.syncMsg = 'Cloudinary 設定已儲存'; break;
     case 'loc': UI.loc = v; localStorage.setItem(KEY_LOC, v); break;
     case 'cardioItem': UI.cardio = v; UI.cardioMin = null; break;
-    case 'scanSave': scanSave(); break;
-    case 'scanCancel': UI.scan = null; UI.scanMsg = ''; break;
+    case 'scanSave': scanSave(+v); break;
+    case 'scanSaveAll': scanSaveAll(); break;
+    case 'scanCancel': if (v === 'all' || !UI.scan) { UI.scan = null; } else { UI.scan.splice(+v, 1); if (!UI.scan.length) UI.scan = null; } UI.scanMsg = ''; break;
     case 'saveAi': { localStorage.setItem(KEY_GKEY, document.querySelector('[data-in="gKey"]').value.trim()); localStorage.setItem(KEY_GMODEL, document.querySelector('[data-in="gModel"]').value.trim() || DEF_MODEL); UI.syncMsg = 'Gemini 設定已儲存'; break; }
     case 'saveCardio': {
       const m = num(UI.cardioMin == null ? defMin(UI.cardio) : UI.cardioMin); if (!m || m <= 0) { alert('請輸入分鐘數'); return; }
@@ -743,7 +789,7 @@ document.addEventListener('input', ev => {
   if (el.dataset.tmp) { const p = el.dataset.tmp.split(':'); const tp = tmpFor(p[0]); tp[p[1]] = num(el.value); if (p[1] === 'w' && el.value === '') tp.w = null; return; }
   if (el.dataset.in === 'cardioMin') UI.cardioMin = el.value;
   if (el.dataset.in === 'cardioHr') UI.cardioHr = el.value;
-  if (el.dataset.scan && UI.scan) UI.scan[el.dataset.scan] = el.value;
+  if (el.dataset.scan && UI.scan) { const q = el.dataset.scan.split(':'); const it = UI.scan[+q[0]]; if (it) it[q[1]] = el.value; }
   if (el.dataset.pick && UI.pick) { const q = el.dataset.pick.split(':'); if (q[1] !== 'on') UI.pick.items[q[0]][q[1]] = el.value; }
 });
 document.addEventListener('change', ev => {
