@@ -81,6 +81,14 @@ svg.trend{width:100%;height:150px}
 .exinfo{font-size:13px;color:#444;margin-top:4px}
 .ex .done{padding:0 5px;font-size:12px}
 .ex{padding:6px 0}
+.wkrow{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:8px;text-align:center}
+.wk{border-radius:10px;padding:2px 0;display:flex;flex-direction:column;align-items:center}
+.wk.on{background:#E1F5EE;outline:2px solid #0F6E56}
+.wkd{font-size:12px;color:#333}.wkd.sun{color:#C62828}
+.wkn{font-size:11px;color:#555}
+.rboxes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.rbox{border:1px solid #D5DBD8;border-radius:10px;text-align:center;padding:4px 2px}
+.rl{font-size:13px;font-weight:700}.rv{font-size:22px;font-weight:800;line-height:1.2}.ru{font-size:12px;color:#444}.rg{font-size:12px;color:#666;border-top:1px solid #E1E5E3;margin-top:2px}
 </style>
 </head>
 <body>
@@ -99,7 +107,7 @@ svg.trend{width:100%;height:150px}
 </nav>
 <script>
 'use strict';
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.7.0';
 const KEY_CLD_NAME = 'cloudinary_name';
 const KEY_CLD_PRESET = 'cloudinary_preset';
 const KB_CARDIO = ['飛輪', '跑步機', '橢圓機', '走路'];
@@ -357,6 +365,46 @@ function exRow(ex) {
     '<div class="row" style="margin-top:8px"><button class="btn pri" data-act="saveStr" data-ex="' + ex + '">完成，記錄</button><button class="btn" data-act="openEx" data-ex="' + ex + '">收起</button></div></div>';
 }
 
+
+const KEY_GOALS = 'myfitness_goals';
+const RING_COL = [['#7CC400', '#D7EDB0'], ['#1DB8E0', '#BFE8F5'], ['#B55CF0', '#E8D2FA']];
+function goals() { let g = {}; try { g = JSON.parse(localStorage.getItem(KEY_GOALS) || '{}'); } catch (e) {} return { cardio: g.cardio || 20, str: g.str || 6, kcal: g.kcal || 150 }; }
+function dayStats(date) {
+  const es = entriesOn(date);
+  const c = es.filter(e => e.type === 'cardio');
+  return { cardio: c.filter(e => e.item !== '舉重').reduce((a, e) => a + (num(e.min) || 0), 0), str: es.filter(e => e.type === 'str').length, kcal: c.reduce((a, e) => a + (num(e.kcal) || 0), 0) };
+}
+const HEART = 'M50,30 C60,14 92,16 92,42 C92,63 66,79 50,91 C34,79 8,63 8,42 C8,16 40,14 50,30 Z';
+function heartSvg(date, size, sw) {
+  const st = dayStats(date), g = goals(), vals = [st.cardio / g.cardio, st.str / g.str, st.kcal / g.kcal];
+  const sc = [1, 0.78, 0.56];
+  let h = '';
+  vals.forEach((v, i) => {
+    const tr = 'transform="translate(50,54) scale(' + sc[i] + ') translate(-50,-54)"';
+    const pct = Math.max(0, Math.min(1, v)) * 100;
+    h += '<path d="' + HEART + '" ' + tr + ' fill="none" stroke="' + RING_COL[i][1] + '" stroke-width="' + sw + '" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>';
+    if (pct > 0) h += '<path d="' + HEART + '" ' + tr + ' pathLength="100" stroke-dasharray="' + pct.toFixed(1) + ' 100" fill="none" stroke="' + RING_COL[i][0] + '" stroke-width="' + sw + '" vector-effect="non-scaling-stroke" stroke-linecap="round" stroke-linejoin="round"/>';
+  });
+  return '<svg viewBox="0 0 100 100" width="' + size + '" height="' + size + '" style="display:block">' + h + '</svg>';
+}
+function ringCard() {
+  const sel = UI.selDay, p = sel.split('-').map(Number), dow = new Date(p[0], p[1] - 1, p[2]).getDay(), t = today();
+  const start = addDays(sel, -dow);
+  let week = '';
+  for (let i = 0; i < 7; i++) {
+    const d = addDays(start, i);
+    week += '<div class="wk' + (d === sel ? ' on' : '') + '" data-act="selDay" data-v="' + d + '"><div class="wkd' + (i === 0 ? ' sun' : '') + '">' + WD[i] + '</div>' +
+      (d > t ? '<div style="height:40px"></div>' : heartSvg(d, 40, 3.5)) + '<div class="wkn">' + Number(d.slice(8)) + '</div></div>';
+  }
+  const st = dayStats(sel), g = goals();
+  const box = (lab, v, goal, unit, i) => '<div class="rbox"><div class="rl" style="color:' + RING_COL[i][0] + '">' + lab + '</div><div class="rv">' + v + '</div><div class="ru">' + unit + '</div><div class="rg">/' + goal + '</div></div>';
+  return '<div class="card"><div class="row" style="justify-content:space-between"><button class="btn sm" data-act="wkMove" data-v="-7">‹</button><b>' + fmtDate(sel) + '</b><button class="btn sm" data-act="wkMove" data-v="7">›</button></div>' +
+    '<div class="wkrow">' + week + '</div>' +
+    '<div style="display:flex;justify-content:center;margin:6px 0">' + heartSvg(sel, 170, 9) + '</div>' +
+    '<div class="rboxes">' + box('有氧', st.cardio, g.cardio, '分鐘', 0) + box('重訓', st.str, g.str, '個動作', 1) + box('消耗', st.kcal, g.kcal, '大卡', 2) + '</div>' +
+    '<div class="muted" style="margin-top:4px;font-size:12px">大卡只有截圖讀取的紀錄才有；目標可在 ⚙ 設定修改。</div></div>';
+}
+
 function vRecords() {
   const y = UI.calY, m = UI.calM, first = new Date(y, m, 1), days = new Date(y, m + 1, 0).getDate();
   const lit = litDates(), t = today();
@@ -385,7 +433,7 @@ function vRecords() {
   });
   const lone = es.filter(e => e.type === 'str' && !(e.sid && es.some(x => x.id === e.sid)));
   if (lone.length) blocks.push('<div class="list-item" style="flex-direction:column;align-items:stretch"><div><b>重訓動作</b></div>' + lone.map(child).join('') + '</div>');
-  const day = '<div class="card"><h2>' + fmtDate(UI.selDay) + (isLit(UI.selDay) ? '　✓ 有亮' : '') + '</h2>' +
+  const day = '<div class="card"><h2>當天明細' + (isLit(UI.selDay) ? '　✓ 有亮' : '') + '</h2>' +
     (blocks.length ? blocks.join('') : '<div class="muted">這天沒有紀錄。</div>') + '<div class="muted" style="margin-top:4px">點動作可以刪除單一動作。</div></div>';
 
   const exIds = Object.keys(EX).filter(k => exRecords(k).length);
@@ -398,7 +446,7 @@ function vRecords() {
       '<tr><th>上次</th><td>' + (lastE ? esc(fmtStr(lastE)) + '（' + lastE.date + '）' : '—') + '</td></tr>' +
       '<tr><th>今天</th><td>' + (todayE.length ? todayE.map(r => esc(fmtStr(r))).join('、') : '—') + '</td></tr></table>' + trend(recs) + '</div>';
   }
-  return pickCard() + cal + day + exCard;
+  return pickCard() + ringCard() + day + cal + exCard;
 }
 
 function trend(recs) {
@@ -470,8 +518,8 @@ function vHealth() {
 }
 
 function vSettings() {
-  const url = localStorage.getItem(KEY_GAS) || '';
-  return '<div class="card"><h2>Google Sheets 同步</h2><label class="f">Apps Script 網址（/exec 結尾）<input class="w" data-in="gasUrl" value="' + esc(url) + '" placeholder="https://script.google.com/macros/s/.../exec"></label>' +
+  const url = localStorage.getItem(KEY_GAS) || '', g = goals();
+  return '<div class="card"><h2>每日目標（紀錄頁三圈）</h2><div class="row"><label class="f">有氧分鐘<input type="number" inputmode="numeric" data-in="gCardio" value="' + g.cardio + '"></label><label class="f">重訓動作數<input type="number" inputmode="numeric" data-in="gStr" value="' + g.str + '"></label><label class="f">消耗大卡<input type="number" inputmode="numeric" data-in="gKcal" value="' + g.kcal + '"></label><button class="btn pri" data-act="saveGoals" style="align-self:flex-end">儲存</button></div></div>' + '<div class="card"><h2>Google Sheets 同步</h2><label class="f">Apps Script 網址（/exec 結尾）<input class="w" data-in="gasUrl" value="' + esc(url) + '" placeholder="https://script.google.com/macros/s/.../exec"></label>' +
     '<div class="row" style="margin-top:8px"><button class="btn pri" data-act="saveGas">儲存網址</button><button class="btn" data-act="syncNow">立即同步</button></div>' +
     '<div class="status">' + esc(UI.syncMsg || (url ? '已設定' : '尚未設定，資料只存在這支手機')) + '</div>' +
     '<div class="muted" style="margin-top:6px">開啟 App 時會比對雲端；雲端較新就下載，否則上傳。每次記錄後也會自動上傳。</div></div>' +
@@ -782,7 +830,9 @@ document.addEventListener('click', ev => {
       tp.feel = ''; tp.pain = ''; UI.open[ex] = false; addEntry(e, d.name + ' ' + fmtStr(e)); break;
     }
     case 'mon': { let m = UI.calM + Number(v), y = UI.calY; if (m < 0) { m = 11; y--; } if (m > 11) { m = 0; y++; } UI.calM = m; UI.calY = y; break; }
-    case 'selDay': UI.selDay = v; break;
+    case 'selDay': UI.selDay = v; { const q = v.split('-').map(Number); UI.calY = q[0]; UI.calM = q[1] - 1; } break;
+    case 'wkMove': { let d = addDays(UI.selDay, Number(v)); if (d > t) d = t; UI.selDay = d; const q = d.split('-').map(Number); UI.calY = q[0]; UI.calM = q[1] - 1; break; }
+    case 'saveGoals': { const gv = k => Math.max(1, num(document.querySelector('[data-in="' + k + '"]').value) || 0); localStorage.setItem(KEY_GOALS, JSON.stringify({ cardio: gv('gCardio'), str: gv('gStr'), kcal: gv('gKcal') })); UI.syncMsg = '目標已儲存'; break; }
     case 'delW': if (!confirm('刪除這筆紀錄？')) return; DB.workouts = DB.workouts.filter(w => w.id !== v); save(); break;
     case 'editSec': UI.editSec = v; break;
     case 'cancelSec': UI.editSec = null; break;
