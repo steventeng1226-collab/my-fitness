@@ -89,6 +89,10 @@ svg.trend{width:100%;height:150px}
 .rboxes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
 .rbox{border:1px solid #D5DBD8;border-radius:10px;text-align:center;padding:4px 2px}
 .rl{font-size:13px;font-weight:700}.rv{font-size:22px;font-weight:800;line-height:1.2}.ru{font-size:12px;color:#444}.rg{font-size:12px;color:#666;border-top:1px solid #E1E5E3;margin-top:2px}
+.tst{border-radius:8px;padding:6px 8px;font-size:14px;margin-top:8px;word-break:break-word;background:#EEF1F0;color:#222}
+.tst.ok{background:#E1F5EE;color:#085041}
+.tst.bad{background:#FDECEA;color:#B3261E;font-weight:400}
+.tst.warn{background:#FFF4DC;color:#5A3A00}
 </style>
 </head>
 <body>
@@ -107,7 +111,7 @@ svg.trend{width:100%;height:150px}
 </nav>
 <script>
 'use strict';
-const APP_VERSION = '1.7.0';
+const APP_VERSION = '1.8.0';
 const KEY_CLD_NAME = 'cloudinary_name';
 const KEY_CLD_PRESET = 'cloudinary_preset';
 const KB_CARDIO = ['飛輪', '跑步機', '橢圓機', '走路'];
@@ -116,7 +120,7 @@ const KEY_GAS = 'myfitness_gas_url';
 const KEY_LOC = 'myfitness_loc';
 const KEY_GKEY = 'myfitness_gemini_key';
 const KEY_GMODEL = 'myfitness_gemini_model';
-const DEF_MODEL = 'gemini-2.5-flash';
+const DEF_MODEL = 'gemini-3.5-flash';
 
 /* ---------- 日期工具 ---------- */
 const pad = n => String(n).padStart(2, '0');
@@ -273,7 +277,7 @@ function proteinTotal() {
 }
 
 /* ---------- 介面狀態 ---------- */
-const UI = { info: {}, manual: false, tab: 'today', loc: localStorage.getItem(KEY_LOC) || 'room', showExtra: false, open: {}, cardio: null, cardioMin: null, cardioHr: '', kbSel: null, kbMsg: '', pick: null, delOpen: null, scan: null, scanMsg: '', showRaw: false, undo: null, tmp: {}, calY: null, calM: null, selDay: null, selEx: 'press', editSec: null, syncMsg: '' };
+const UI = { test: {}, info: {}, manual: false, tab: 'today', loc: localStorage.getItem(KEY_LOC) || 'room', showExtra: false, open: {}, cardio: null, cardioMin: null, cardioHr: '', kbSel: null, kbMsg: '', pick: null, delOpen: null, scan: null, scanMsg: '', showRaw: false, undo: null, tmp: {}, calY: null, calM: null, selDay: null, selEx: 'press', editSec: null, syncMsg: '' };
 { const t = new Date(); UI.calY = t.getFullYear(); UI.calM = t.getMonth(); UI.selDay = today(); }
 
 function tmpFor(ex) {
@@ -520,15 +524,15 @@ function vHealth() {
 function vSettings() {
   const url = localStorage.getItem(KEY_GAS) || '', g = goals();
   return '<div class="card"><h2>每日目標（紀錄頁三圈）</h2><div class="row"><label class="f">有氧分鐘<input type="number" inputmode="numeric" data-in="gCardio" value="' + g.cardio + '"></label><label class="f">重訓動作數<input type="number" inputmode="numeric" data-in="gStr" value="' + g.str + '"></label><label class="f">消耗大卡<input type="number" inputmode="numeric" data-in="gKcal" value="' + g.kcal + '"></label><button class="btn pri" data-act="saveGoals" style="align-self:flex-end">儲存</button></div></div>' + '<div class="card"><h2>Google Sheets 同步</h2><label class="f">Apps Script 網址（/exec 結尾）<input class="w" data-in="gasUrl" value="' + esc(url) + '" placeholder="https://script.google.com/macros/s/.../exec"></label>' +
-    '<div class="row" style="margin-top:8px"><button class="btn pri" data-act="saveGas">儲存網址</button><button class="btn" data-act="syncNow">立即同步</button></div>' +
+    '<div class="row" style="margin-top:8px"><button class="btn pri" data-act="saveGas">儲存網址</button><button class="btn" data-act="syncNow">立即同步</button><button class="btn" data-act="testGas">測試連線</button></div>' + testBox('gas') +
     '<div class="status">' + esc(UI.syncMsg || (url ? '已設定' : '尚未設定，資料只存在這支手機')) + '</div>' +
     '<div class="muted" style="margin-top:6px">開啟 App 時會比對雲端；雲端較新就下載，否則上傳。每次記錄後也會自動上傳。</div></div>' +
     '<div class="card"><h2>截圖讀取（Gemini）</h2><label class="f">Gemini API Key<input class="w" data-in="gKey" type="password" value="' + esc(localStorage.getItem(KEY_GKEY) || '') + '"></label>' +
     '<label class="f" style="margin-top:8px">模型<input class="w" data-in="gModel" value="' + esc(localStorage.getItem(KEY_GMODEL) || DEF_MODEL) + '"></label>' +
-    '<div style="margin-top:8px"><button class="btn pri" data-act="saveAi">儲存</button></div><div class="muted" style="margin-top:6px">Key 只存在這支手機，不會同步到 Google Sheets。截圖只用來讀數字，不會保存。</div></div>' +
+    '<div style="margin-top:8px"><button class="btn pri" data-act="saveAi">儲存</button> <button class="btn" data-act="testAi">測試連線</button></div>' + testBox('ai') + '<div class="muted" style="margin-top:6px">Key 只存在這支手機，不會同步到 Google Sheets。截圖只用來讀數字，不會保存。</div></div>' +
     '<div class="card"><h2>教學圖上傳（Cloudinary）</h2><label class="f">Cloud name<input class="w" data-in="cldName" value="' + esc(localStorage.getItem(KEY_CLD_NAME) || '') + '"></label>' +
     '<label class="f" style="margin-top:6px">Unsigned Upload Preset<input class="w" data-in="cldPreset" value="' + esc(localStorage.getItem(KEY_CLD_PRESET) || '') + '"></label>' +
-    '<div style="margin-top:6px"><button class="btn pri" data-act="saveCld">儲存</button></div></div>' +
+    '<div style="margin-top:6px"><button class="btn pri" data-act="saveCld">儲存</button> <button class="btn" data-act="testCld">測試連線</button></div>' + testBox('cld') + '</div>' +
     '<div class="card"><h2>備份</h2><div class="row"><button class="btn" data-act="export">下載備份 JSON</button><label class="btn">匯入備份<input type="file" accept=".json,application/json" data-in="importFile" style="display:none"></label></div></div>' +
     '<div class="card"><h2>關於</h2><div>我的健身 My Fitness v' + APP_VERSION + '</div><div class="muted">資料最後更新：' + (DB.meta.updatedAt ? new Date(DB.meta.updatedAt).toLocaleString() : '—') + '</div></div>';
 }
@@ -800,13 +804,13 @@ document.addEventListener('click', ev => {
     }
     case 'kbDelVid': kbOf(UI.kbSel).videos.splice(Number(v), 1); save(); break;
     case 'kbSaveNote': kbOf(UI.kbSel).note = document.querySelector('[data-in="kbNote"]').value; UI.kbMsg = ''; save(); break;
-    case 'saveCld': localStorage.setItem(KEY_CLD_NAME, document.querySelector('[data-in="cldName"]').value.trim()); localStorage.setItem(KEY_CLD_PRESET, document.querySelector('[data-in="cldPreset"]').value.trim()); UI.syncMsg = 'Cloudinary 設定已儲存'; break;
+    case 'saveCld': localStorage.setItem(KEY_CLD_NAME, document.querySelector('[data-in="cldName"]').value.trim()); localStorage.setItem(KEY_CLD_PRESET, document.querySelector('[data-in="cldPreset"]').value.trim()); UI.test.cld = { st: 'ok', msg: '已儲存' }; break;
     case 'loc': UI.loc = v; localStorage.setItem(KEY_LOC, v); break;
     case 'cardioItem': UI.cardio = v; UI.cardioMin = null; break;
     case 'scanSave': scanSave(+v); break;
     case 'scanSaveAll': scanSaveAll(); break;
     case 'scanCancel': if (v === 'all' || !UI.scan) { UI.scan = null; } else { UI.scan.splice(+v, 1); if (!UI.scan.length) UI.scan = null; } UI.scanMsg = ''; break;
-    case 'saveAi': { localStorage.setItem(KEY_GKEY, document.querySelector('[data-in="gKey"]').value.trim()); localStorage.setItem(KEY_GMODEL, document.querySelector('[data-in="gModel"]').value.trim() || DEF_MODEL); UI.syncMsg = 'Gemini 設定已儲存'; break; }
+    case 'saveAi': { localStorage.setItem(KEY_GKEY, document.querySelector('[data-in="gKey"]').value.trim()); localStorage.setItem(KEY_GMODEL, document.querySelector('[data-in="gModel"]').value.trim() || DEF_MODEL); UI.test.ai = { st: 'ok', msg: '已儲存' }; break; }
     case 'saveCardio': {
       const m = num(UI.cardioMin == null ? defMin(UI.cardio) : UI.cardioMin); if (!m || m <= 0) { alert('請輸入分鐘數'); return; }
       if (recentDup(w => w.type === 'cardio' && w.date === t && w.item === UI.cardio)) { alert('剛剛已經記過' + UI.cardio + '，不重複記錄'); return; }
@@ -849,6 +853,9 @@ document.addEventListener('click', ev => {
     case 'delNote': DB.notes = DB.notes.filter(x => x.id !== v); save(); break;
     case 'saveGas': { const i = document.querySelector('[data-in="gasUrl"]'); localStorage.setItem(KEY_GAS, i.value.trim()); UI.syncMsg = '網址已儲存'; render(); syncNow(); return; }
     case 'syncNow': syncNow(); return;
+    case 'testGas': testGas(); return;
+    case 'testAi': testAi(); return;
+    case 'testCld': testCld(); return;
     case 'export': exportJson(); return;
     default: return;
   }
@@ -929,6 +936,65 @@ async function syncNow() {
       DB = remote; persist(); UI.tmp = {}; render(); setMsg('已從雲端下載 ' + new Date().toLocaleTimeString());
     } else { await push(); }
   } catch (e) { setMsg('同步失敗：' + e.message); }
+}
+
+/* ---------- 連線測試（用畫面上目前填的值，不會儲存） ---------- */
+function testInner(k) { const t = UI.test[k]; return t ? '<div class="tst ' + t.st + '">' + esc(t.msg) + '</div>' : ''; }
+function testBox(k) { return '<div id="tst-' + k + '">' + testInner(k) + '</div>'; }
+function setTest(k, st, msg) { UI.test[k] = { st, msg }; const el = document.getElementById('tst-' + k); if (el) el.innerHTML = testInner(k); }
+function inVal(k) { return document.querySelector('[data-in="' + k + '"]').value.trim(); }
+async function tfetch(url, opt) {
+  const c = new AbortController(), tm = setTimeout(() => c.abort(), 30000);
+  try { const r = await fetch(url, Object.assign({ signal: c.signal }, opt)); return { r, text: await r.text() }; }
+  catch (e) { throw new Error(e.name === 'AbortError' ? '超過 30 秒沒有回應' : (navigator.onLine === false ? '手機目前沒有網路' : '連不上（網路或網址有問題）')); }
+  finally { clearTimeout(tm); }
+}
+function tryJson(t) { try { return JSON.parse(t); } catch (e) { return null; } }
+async function testAi() {
+  const key = inVal('gKey'), model = inVal('gModel') || DEF_MODEL;
+  if (!key) { setTest('ai', 'bad', '✕ 還沒填 API Key'); return; }
+  setTest('ai', '', '測試中…');
+  const unsaved = key !== (localStorage.getItem(KEY_GKEY) || '') || model !== (localStorage.getItem(KEY_GMODEL) || DEF_MODEL);
+  try {
+    const { r, text } = await tfetch('https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ contents: [{ parts: [{ text: '只回覆 OK' }] }] }) });
+    const j = tryJson(text) || {};
+    if (r.ok && (j.candidates || []).length) { setTest('ai', unsaved ? 'warn' : 'ok', '✓ 連線成功（' + model + '）' + (unsaved ? '，還沒儲存，請按「儲存」' : '')); return; }
+    const m = (j.error && j.error.message) || ('HTTP ' + r.status);
+    const why = /api key/i.test(m) || r.status === 401 ? 'API Key 不正確或已失效' : r.status === 404 ? '找不到模型「' + model + '」，請檢查名稱' : r.status === 429 ? '額度用完或太頻繁，請晚點再試' : r.status === 403 ? '這個 Key 沒有使用權限' : r.status >= 500 ? 'Google 伺服器忙碌，請晚點再試' : r.ok ? '有連上，但沒有回傳內容' : '連線失敗';
+    setTest('ai', 'bad', '✕ ' + why + '（' + m + '）');
+  } catch (e) { setTest('ai', 'bad', '✕ ' + e.message); }
+}
+async function testGas() {
+  const url = inVal('gasUrl');
+  if (!url) { setTest('gas', 'bad', '✕ 還沒填 Apps Script 網址'); return; }
+  if (!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)) { setTest('gas', 'bad', '✕ 網址不對，應該是 https://script.google.com/ 開頭、/exec 結尾'); return; }
+  setTest('gas', '', '測試中…');
+  try {
+    const { text } = await tfetch(url + '?action=get&t=' + Date.now());
+    const j = tryJson(text);
+    if (!j) { setTest('gas', 'bad', '✕ 有回應但不是資料，請檢查部署的存取權是否為「所有人」'); return; }
+    if (!j.ok) { setTest('gas', 'bad', '✕ 雲端回報錯誤：' + (j.error || '未知')); return; }
+    const d = j.data || {}, cn = Array.isArray(d.workouts) ? d.workouts.length : 0, ln = DB.workouts.length;
+    const cu = (d.meta && d.meta.updatedAt) || 0, lu = DB.meta.updatedAt || 0;
+    const base = '✓ 連線成功。雲端 ' + cn + ' 筆（' + (cu ? '最後更新 ' + new Date(cu).toLocaleString() : '還沒有更新紀錄') + '），手機 ' + ln + ' 筆。';
+    if (cn > ln && lu >= cu) setTest('gas', 'warn', base + '注意：雲端筆數較多，但手機的更新時間較新，現在同步會用手機資料蓋掉雲端。請先不要同步。');
+    else setTest('gas', 'ok', base + (cu > lu && cn ? '同步時會從雲端下載。' : '同步時會上傳手機資料。'));
+  } catch (e) { setTest('gas', 'bad', '✕ ' + e.message + '；若網路正常，請檢查網址和部署的存取權'); }
+}
+async function testCld() {
+  const name = inVal('cldName'), preset = inVal('cldPreset');
+  if (!name || !preset) { setTest('cld', 'bad', '✕ Cloud name 和 Preset 都要填'); return; }
+  setTest('cld', '', '測試中…');
+  const unsaved = name !== (localStorage.getItem(KEY_CLD_NAME) || '') || preset !== (localStorage.getItem(KEY_CLD_PRESET) || '');
+  try {
+    // 故意送一個無效的圖檔：帳號和 Preset 正確時只會被回「圖檔無效」，不會留下檔案
+    const fd = new FormData(); fd.append('file', 'data:image/png;base64,AAAA'); fd.append('upload_preset', preset);
+    const { r, text } = await tfetch('https://api.cloudinary.com/v1_1/' + encodeURIComponent(name) + '/image/upload', { method: 'POST', body: fd });
+    const j = tryJson(text) || {}, m = (j.error && j.error.message) || ('HTTP ' + r.status);
+    if (r.ok || /invalid image|image file|unsupported|file format/i.test(m)) { setTest('cld', unsaved ? 'warn' : 'ok', '✓ Cloud name 和 Preset 可以用' + (unsaved ? '，還沒儲存，請按「儲存」' : '')); return; }
+    const why = /whitelisted|unsigned/i.test(m) ? 'Preset 要設成 Unsigned' : /preset/i.test(m) ? '找不到這個 Preset' : /cloud|api key/i.test(m) || r.status === 401 || r.status === 404 ? 'Cloud name 不正確' : '測試失敗';
+    setTest('cld', 'bad', '✕ ' + why + '（' + m + '）');
+  } catch (e) { setTest('cld', 'bad', '✕ ' + e.message); }
 }
 
 /* ---------- 啟動 ---------- */
